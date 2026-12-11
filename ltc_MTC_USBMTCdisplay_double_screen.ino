@@ -310,7 +310,12 @@ void loop() {
     }
 
     // Validate frames on reacquire: ignore zero frame and require forward motion
-    if (!ltcValid) {
+    // Frame imposible (basura al arrancar o al cambiar de sentido): ignorar
+    bool inRange = (hh <= 23 && mm <= 59 && ss <= 59 && ff <= 29);
+
+    if (!inRange) {
+      // no hacer nada con él
+    } else if (!ltcValid) {
       if (!(hh == 0 && mm == 0 && ss == 0 && ff == 0)) {
         ltcValid = true;
         lastSeenF = ff;
@@ -332,7 +337,10 @@ void loop() {
       bool sameFrame = (ff == lastSeenF);
       bool nextFrame = (ff == (uint8_t)(lastSeenF + 1));
       bool wrapped   = (ff == 0 && lastSeenF >= 20);
-      bool forward   = sameFrame || nextFrame || wrapped;
+      // REVERSE: frame anterior, o vuelta de 0 al último frame del segundo
+      bool prevFrame = (lastSeenF > 0 && ff == (uint8_t)(lastSeenF - 1));
+      bool wrappedRv = (lastSeenF == 0 && ff >= 20 && ff <= 29);
+      bool forward   = (sameFrame || nextFrame || wrapped || prevFrame || wrappedRv) && ff <= 29;
 
       if (forward && useLTC) {
         showTC_cached(hh, mm, ss, ff, true);
@@ -346,9 +354,10 @@ void loop() {
         lastFPS = curFPS;
         lastWasUSB = false;
       }
-      if (forward) {
-        lastSeenF = ff;
-      }
+      // Siempre recordar el último frame: si entra un frame basura
+      // (p. ej. el primero tras cambiar de sentido), al siguiente se recupera
+      // en vez de quedarse congelado para siempre.
+      lastSeenF = ff;
     }
 
     lastLTCms = millis();
